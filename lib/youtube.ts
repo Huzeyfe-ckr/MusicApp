@@ -88,5 +88,12 @@ export async function fetchTrackInfo(id: string): Promise<Track> {
   return { id, title: data.title, artist: data.author_name.replace(/ - Topic$/, "") };
 }
 
+/** Nom d'une playlist sans clé. YouTube ne le donne pas toujours. */
+export async function fetchPlaylistName(list: string): Promise<string | undefined> {
+  const target = encodeURIComponent(`https://www.youtube.com/playlist?list=${list}`);
+  const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${target}`).catch(() => null);
+  return res?.ok ? (await res.json()).title : undefined;
+}
+
 export const cover = (id: string) => `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
 export const thumbnail = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;

@@ -3,7 +3,9 @@ import type { Track } from "./youtube";
 const API = "https://www.googleapis.com/youtube/v3";
 const PAGE = 50;
 
-export type ImportResult = { tracks: Track[]; skipped: number };
+export type ImportResult = { name?: string; tracks: Track[]; skipped: number };
+
+const artistName = (channel?: string) => channel?.replace(/ - Topic$/, "");
 
 async function call<T>(path: string, params: Record<string, string>): Promise<T> {
   const res = await fetch(`${API}/${path}?${new URLSearchParams(params)}`).catch(() => {
@@ -28,6 +30,9 @@ type ItemsPage = {
 
 /** Lit toute la playlist et retire les titres que YouTube ne laisse pas jouer sur un autre site. */
 export async function fetchPlaylist(list: string, key: string): Promise<ImportResult> {
+  const info = call<{ items: { snippet: { title: string } }[] }>("playlists", { part: "snippet", id: list, key })
+    .then((r) => r.items[0]?.snippet.title)
+    .catch(() => undefined);
   const found = new Map<string, Track>();
   let pageToken = "";
   do {
@@ -36,7 +41,7 @@ export async function fetchPlaylist(list: string, key: string): Promise<ImportRe
     });
     for (const { snippet } of page.items) {
       const id = snippet.resourceId.videoId;
-      found.set(id, { id, title: snippet.title, artist: snippet.videoOwnerChannelTitle?.replace(/ - Topic$/, "") });
+      found.set(id, { id, title: snippet.title, artist: artistName(snippet.videoOwnerChannelTitle) });
     }
     pageToken = page.nextPageToken ?? "";
   } while (pageToken);
@@ -50,5 +55,26 @@ export async function fetchPlaylist(list: string, key: string): Promise<ImportRe
   );
   const playable = new Set(checked.flatMap((r) => r.items).filter((v) => v.status.embeddable).map((v) => v.id));
   const tracks = [...found.values()].filter((t) => playable.has(t.id));
-  return { tracks, skipped: found.size - tracks.length };
+  return { name: await info, tracks, skipped: found.size - tracks.length };
+}
+
+function decode(html: string): string {
+  return new DOMParser().parseFromString(html, "text/html").documentElement.textContent ?? "";
+}
+
+const searches = new Map<string, Track[]>();
+
+/** Une recherche compte dans les 100 permises par jour : les résultats déjà vus sont réutilisés. */
+export async function searchMusic(query: string, key: string): Promise<Track[]> {
+  const cacheKey = query.trim().toLowerCase();
+  const known = searches.get(cacheKey);
+  if (known) return known;
+  const data = await call<{ items: { id: { videoId: string }; snippet: { title: string; channelTitle: string } }[] }>("search", {
+    part: "snippet", type: "video", videoCategoryId: "10", videoEmbeddable: "true", maxResults: "20", q: query, key,
+  });
+  const tracks = data.items.map(({ id, snippet }) => ({
+    id: id.videoId, title: decode(snippet.title), artist: artistName(decode(snippet.channelTitle)),
+  }));
+  searches.set(cacheKey, tracks);
+  return tracks;
 }

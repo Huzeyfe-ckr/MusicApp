@@ -1,39 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchPlaylist } from "./playlistApi";
 import {
-  fetchTrackInfo, loadYouTubeApi, parseLink, STATE, type Track, type YTPlayer,
-} from "./youtube";
+  activePlaylist, EMPTY, readApiKey, readLibrary, readVolume, saveApiKey, saveLibrary, saveVolume, type Library, type Playlist,
+} from "./library";
+import { fetchPlaylist } from "./playlistApi";
+import { fetchPlaylistName, fetchTrackInfo, loadYouTubeApi, parseLink, STATE, type Track, type YTPlayer } from "./youtube";
 
-const STORAGE_KEY = "platine:v1";
-const API_KEY_STORAGE = "platine:youtube-key";
 // Listes automatiques (titres aimés, vidéos aimées, à regarder plus tard) : même adresse pour tous les comptes.
 const PRIVATE_LISTS = ["LM", "LL", "WL"];
 const IMPORT_TIMEOUT_MS = 8_000;
-
-type Saved = { tracks: Track[]; index: number; volume: number };
-
-function readSaved(): Saved | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    return Array.isArray(saved?.tracks) ? saved : null;
-  } catch {
-    return null;
-  }
-}
+const MAX_FAILURES = 5;
 
 export function usePlayer() {
   const mountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
-  const importRef = useRef<{ timer: number } | null>(null);
+  const importRef = useRef<{ timer: number; list: string } | null>(null);
   const failuresRef = useRef(0);
-  const tracksRef = useRef<Track[]>([]);
-  const indexRef = useRef(0);
+  const libRef = useRef<Library>(EMPTY);
 
+  const [lib, setLibState] = useState<Library>(EMPTY);
   const [ready, setReady] = useState(false);
-  const [tracks, setTracksState] = useState<Track[]>([]);
-  const [index, setIndexState] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [importing, setImporting] = useState(false);
   const [apiKey, setApiKeyState] = useState("");
@@ -42,38 +29,65 @@ export function usePlayer() {
   const [volume, setVolumeState] = useState(80);
   const [time, setTime] = useState({ current: 0, duration: 0 });
 
-  const setTracks = useCallback((next: Track[]) => {
-    tracksRef.current = next;
-    setTracksState(next);
-  }, []);
-  const setIndex = useCallback((next: number) => {
-    indexRef.current = next;
-    setIndexState(next);
+  const update = useCallback((patch: Partial<Library>) => {
+    libRef.current = { ...libRef.current, ...patch };
+    setLibState(libRef.current);
   }, []);
 
-  const play = useCallback((i: number) => {
-    const track = tracksRef.current[i];
-    if (!track) return;
-    setIndex(i);
+  const updatePlaylist = useCallback((id: string, change: (p: Playlist) => Playlist) => {
+    update({ playlists: libRef.current.playlists.map((p) => (p.id === id ? change(p) : p)) });
+  }, [update]);
+
+  const start = useCallback((track: Track, patch: Partial<Library>) => {
+    update({ ...patch, current: track });
     setTime({ current: 0, duration: 0 });
     playerRef.current?.loadVideoById(track.id);
-  }, [setIndex]);
+  }, [update]);
 
-  const step = useCallback((delta: number) => {
-    const count = tracksRef.current.length;
-    if (count) play((indexRef.current + delta + count) % count);
-  }, [play]);
+  const play = useCallback((index: number) => {
+    const track = activePlaylist(libRef.current)?.tracks[index];
+    if (track) start(track, { index, aside: false });
+  }, [start]);
 
-  const startPlaylist = useCallback((next: Track[]) => {
+  const playAside = useCallback((track: Track) => start(track, { aside: true }), [start]);
+
+  const playQueued = useCallback((position: number) => {
+    const { queue } = libRef.current;
+    if (queue[position]) start(queue[position], { queue: queue.filter((_, i) => i !== position), aside: true });
+  }, [start]);
+
+  const hasNext = useCallback(() => {
+    const { queue, index } = libRef.current;
+    return queue.length > 0 || index < (activePlaylist(libRef.current)?.tracks.length ?? 0) - 1;
+  }, []);
+
+  const step = useCallback((delta: 1 | -1) => {
+    const { queue, index, aside } = libRef.current;
+    const count = activePlaylist(libRef.current)?.tracks.length ?? 0;
+    if (delta === 1 && queue.length) playQueued(0);
+    else if (!count) return;
+    else if (delta === -1 && aside) play(Math.max(index, 0));
+    else play((index + delta + count) % count);
+  }, [play, playQueued]);
+
+  const storePlaylist = useCallback((next: Playlist) => {
+    const { playlists } = libRef.current;
+    const known = playlists.some((p) => p.id === next.id);
     failuresRef.current = 0;
-    setTracks(next);
+    update({
+      playlists: known ? playlists.map((p) => (p.id === next.id ? next : p)) : [...playlists, next],
+      activeId: next.id,
+    });
     play(0);
-  }, [play, setTracks]);
+  }, [play, update]);
+
+  const defaultName = () => `Playlist ${libRef.current.playlists.length + 1}`;
 
   // Import sans clé : le lecteur YouTube donne la liste, sauf si le premier titre interdit la lecture externe.
   const finishImport = useCallback((ids: string[] | null) => {
-    if (!importRef.current) return;
-    clearTimeout(importRef.current.timer);
+    const pending = importRef.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
     importRef.current = null;
     setImporting(false);
     if (!ids?.length) {
@@ -81,8 +95,9 @@ export function usePlayer() {
       setMessage("YouTube bloque l'import de cette playlist sans clé. Ajoute ta clé YouTube gratuite ci-dessous, puis réessaie.");
       return;
     }
-    startPlaylist([...new Set(ids)].map((id) => ({ id })));
-  }, [startPlaylist]);
+    storePlaylist({ id: pending.list, name: defaultName(), tracks: [...new Set(ids)].map((id) => ({ id })) });
+    void fetchPlaylistName(pending.list).then((name) => name && updatePlaylist(pending.list, (p) => ({ ...p, name })));
+  }, [storePlaylist, updatePlaylist]);
 
   // Les gestionnaires du lecteur YouTube sont fixés à sa création : ils passent par cette référence.
   const handlers = useRef({ onState: (_: number) => {}, onError: (_: number) => {} });
@@ -98,9 +113,7 @@ export function usePlayer() {
           setMessage((m) => (m?.startsWith("Import réussi") ? m : null));
         }
         if (state !== STATE.BUFFERING) setPlaying(state === STATE.PLAYING);
-        if (state === STATE.ENDED) {
-          if (indexRef.current < tracksRef.current.length - 1) step(1);
-        }
+        if (state === STATE.ENDED && hasNext()) step(1);
       },
       onError(code) {
         if (importRef.current) return finishImport(null);
@@ -110,24 +123,19 @@ export function usePlayer() {
           return;
         }
         failuresRef.current += 1;
-        if (failuresRef.current < Math.min(tracksRef.current.length, 5)) {
-          setMessage("Ce morceau n'est pas lisible hors de YouTube. On passe au suivant.");
-          step(1);
-        } else {
-          setMessage("Ce morceau n'est pas lisible hors de YouTube.");
-        }
+        const skip = failuresRef.current < MAX_FAILURES && hasNext();
+        setMessage(`Ce morceau n'est pas lisible hors de YouTube.${skip ? " On passe au suivant." : ""}`);
+        if (skip) step(1);
       },
     };
-  }, [finishImport, step]);
+  }, [finishImport, hasNext, step]);
 
   useEffect(() => {
-    setApiKeyState(localStorage.getItem(API_KEY_STORAGE) ?? "");
-    const saved = readSaved();
-    if (saved) {
-      setTracks(saved.tracks);
-      setIndex(Math.min(saved.index ?? 0, Math.max(0, saved.tracks.length - 1)));
-      setVolumeState(saved.volume ?? 80);
-    }
+    const saved = readLibrary();
+    const savedVolume = readVolume();
+    update(saved);
+    setVolumeState(savedVolume);
+    setApiKeyState(readApiKey());
 
     let cancelled = false;
     let player: YTPlayer | undefined;
@@ -146,9 +154,9 @@ export function usePlayer() {
             onReady: () => {
               if (cancelled) return;
               playerRef.current = player!;
-              player!.setVolume(saved?.volume ?? 80);
-              const track = tracksRef.current[indexRef.current];
-              if (track) player!.cueVideoById(track.id);
+              player!.setVolume(savedVolume);
+              const { current } = libRef.current;
+              if (current) player!.cueVideoById(current.id);
               setReady(true);
             },
             onStateChange: (e) => handlers.current.onState(e.data),
@@ -166,16 +174,11 @@ export function usePlayer() {
       playerRef.current = null;
       mount.replaceChildren();
     };
-  }, [setIndex, setTracks]);
+  }, [update]);
 
   useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tracks, index, volume }));
-    } catch {
-      // Stockage plein ou bloqué : la lecture continue, la liste n'est juste pas gardée.
-    }
-  }, [ready, tracks, index, volume]);
+    if (lib !== EMPTY) saveLibrary(lib);
+  }, [lib]);
 
   useEffect(() => {
     if (!playing) return;
@@ -186,74 +189,114 @@ export function usePlayer() {
     return () => clearInterval(timer);
   }, [playing]);
 
-  // Titres manquants, quelques-uns à la fois.
-  const idsKey = tracks.map((t) => t.id).join();
+  // Titres manquants de la playlist affichée, quelques-uns à la fois.
+  const missing = activePlaylist(lib)?.tracks.filter((t) => !t.title).map((t) => t.id).join() ?? "";
+  const triedRef = useRef(new Set<string>());
   useEffect(() => {
-    let stop = false;
-    const queue = tracksRef.current.filter((t) => !t.title).map((t) => t.id);
+    const queue = missing.split(",").filter((id) => id && !triedRef.current.has(id));
+    const fill = (info: Track) => (t: Track) => (t.id === info.id ? info : t);
     const worker = async () => {
-      for (let id = queue.shift(); id && !stop; id = queue.shift()) {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        if (triedRef.current.has(id)) continue;
+        triedRef.current.add(id);
         const info = await fetchTrackInfo(id).catch(() => null);
-        if (info && !stop) setTracks(tracksRef.current.map((t) => (t.id === info.id ? info : t)));
+        if (!info) continue;
+        const { playlists, queue: next, current } = libRef.current;
+        update({
+          playlists: playlists.map((p) => (p.tracks.some((t) => t.id === id) ? { ...p, tracks: p.tracks.map(fill(info)) } : p)),
+          queue: next.map(fill(info)),
+          current: current?.id === id ? info : current,
+        });
       }
     };
     for (let i = 0; i < 4; i++) void worker();
-    return () => { stop = true; };
-  }, [idsKey, setTracks]);
+  }, [missing, update]);
 
-  const importLink = useCallback((text: string): boolean => {
+  const createPlaylist = useCallback((name: string, tracks: Track[] = []) => {
+    const id = `local-${Date.now()}`;
+    update({ playlists: [...libRef.current.playlists, { id, name, tracks }], activeId: id, index: -1 });
+  }, [update]);
+
+  const addToPlaylist = useCallback((track: Track) => {
+    const active = activePlaylist(libRef.current);
+    if (!active) createPlaylist("Mes titres", [track]);
+    else if (!active.tracks.some((t) => t.id === track.id)) updatePlaylist(active.id, (p) => ({ ...p, tracks: [...p.tracks, track] }));
+  }, [createPlaylist, updatePlaylist]);
+
+  const openPlaylist = useCallback((id: string) => {
+    const { playlists, current, aside } = libRef.current;
+    const tracks = playlists.find((p) => p.id === id)?.tracks ?? [];
+    update({ activeId: id, index: aside ? -1 : tracks.findIndex((t) => t.id === current?.id) });
+  }, [update]);
+
+  const renamePlaylist = useCallback((id: string, name: string) => {
+    if (name.trim()) updatePlaylist(id, (p) => ({ ...p, name: name.trim() }));
+  }, [updatePlaylist]);
+
+  const deletePlaylist = useCallback((id: string) => {
+    const { playlists, activeId } = libRef.current;
+    const rest = playlists.filter((p) => p.id !== id);
+    update({ playlists: rest });
+    if (id !== activeId) return;
+    if (rest[0]) openPlaylist(rest[0].id);
+    else update({ activeId: null, index: -1 });
+  }, [openPlaylist, update]);
+
+  const removeTrack = useCallback((position: number) => {
+    const { activeId, index } = libRef.current;
+    if (!activeId) return;
+    updatePlaylist(activeId, (p) => ({ ...p, tracks: p.tracks.filter((_, i) => i !== position) }));
+    if (position <= index) update({ index: index - 1 });
+  }, [update, updatePlaylist]);
+
+  const enqueue = useCallback((track: Track) => update({ queue: [...libRef.current.queue, track] }), [update]);
+  const removeQueued = useCallback((position: number) => {
+    update({ queue: libRef.current.queue.filter((_, i) => i !== position) });
+  }, [update]);
+
+  const importLink = useCallback((text: string) => {
     const link = parseLink(text);
-    if (!link) {
-      setMessage("Ce lien n'est pas reconnu. Colle un lien YouTube ou YouTube Music.");
-      return false;
-    }
+    if (!link) return setMessage("Ce lien n'est pas reconnu. Colle un lien YouTube ou YouTube Music.");
     if (link.kind === "playlist" && PRIVATE_LISTS.includes(link.id)) {
-      setMessage("Tes titres aimés sont toujours privés. Copie-les dans une nouvelle playlist non répertoriée, puis colle son lien.");
-      return false;
+      return setMessage("Tes titres aimés sont toujours privés. Copie-les dans une nouvelle playlist non répertoriée, puis colle son lien.");
     }
     const player = playerRef.current;
-    if (!player) return false;
+    if (!player || importing) return;
     setMessage(null);
 
     if (link.kind === "video") {
-      const known = tracksRef.current.findIndex((t) => t.id === link.id);
-      if (known < 0) setTracks([...tracksRef.current, { id: link.id }]);
-      play(known < 0 ? tracksRef.current.length - 1 : known);
-      return true;
+      addToPlaylist({ id: link.id });
+      play(activePlaylist(libRef.current)!.tracks.findIndex((t) => t.id === link.id));
+      return;
     }
-    if (importing) return false;
-    player.stopVideo();
-    setPlaying(false);
     setImporting(true);
 
     if (apiKey) {
       fetchPlaylist(link.id, apiKey)
-        .then(({ tracks: found, skipped }) => {
-          if (!found.length) throw new Error("Aucun titre de cette playlist ne peut être lu hors de YouTube.");
-          startPlaylist(found);
+        .then(({ name, tracks, skipped }) => {
+          if (!tracks.length) throw new Error("Aucun titre de cette playlist ne peut être lu hors de YouTube.");
+          storePlaylist({ id: link.id, name: name ?? defaultName(), tracks });
           if (skipped) setMessage(`Import réussi. Titres ignorés, car illisibles hors de YouTube : ${skipped}.`);
         })
         .catch((e: Error) => setMessage(e.message))
         .finally(() => setImporting(false));
-      return true;
+      return;
     }
-    importRef.current = { timer: window.setTimeout(() => finishImport(null), IMPORT_TIMEOUT_MS) };
+    player.stopVideo();
+    setPlaying(false);
+    importRef.current = { list: link.id, timer: window.setTimeout(() => finishImport(null), IMPORT_TIMEOUT_MS) };
     player.cuePlaylist({ listType: "playlist", list: link.id });
-    return true;
-  }, [apiKey, finishImport, importing, play, setTracks, startPlaylist]);
+  }, [addToPlaylist, apiKey, finishImport, importing, play, storePlaylist]);
 
   const setApiKey = useCallback((value: string) => {
-    const key = value.trim();
-    setApiKeyState(key);
-    if (key) localStorage.setItem(API_KEY_STORAGE, key);
-    else localStorage.removeItem(API_KEY_STORAGE);
+    setApiKeyState(value.trim());
+    saveApiKey(value.trim());
   }, []);
 
   const toggle = useCallback(() => {
-    const p = playerRef.current;
-    if (!p || !tracksRef.current.length) return;
-    if (playing) p.pauseVideo();
-    else p.playVideo();
+    if (!libRef.current.current) return;
+    if (playing) playerRef.current?.pauseVideo();
+    else playerRef.current?.playVideo();
   }, [playing]);
 
   const seek = useCallback((ratio: number) => {
@@ -268,19 +311,22 @@ export function usePlayer() {
 
   /** Pose le bras : lance la lecture à cet endroit du morceau. */
   const dropNeedle = useCallback((ratio: number) => {
-    const ratioInTrack = Math.min(Math.max(ratio, 0), 0.99);
-    seek(ratioInTrack);
+    seek(Math.min(Math.max(ratio, 0), 0.99));
     playerRef.current?.playVideo();
   }, [seek]);
 
   const setVolume = useCallback((v: number) => {
     setVolumeState(v);
+    saveVolume(v);
     playerRef.current?.setVolume(v);
   }, []);
 
   return {
-    mountRef, ready, tracks, index, playing, importing, message, volume, time,
-    current: tracks[index] as Track | undefined,
-    play, step, toggle, seek, pause, dropNeedle, setVolume, importLink, apiKey, setApiKey, needsKey,
+    mountRef, ready, playing, importing, message, volume, time, apiKey, needsKey,
+    playlists: lib.playlists, active: activePlaylist(lib), index: lib.index, queue: lib.queue, aside: lib.aside, current: lib.current,
+    play, playAside, playQueued, step, toggle, seek, pause, dropNeedle, setVolume, importLink, setApiKey,
+    createPlaylist, openPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeTrack, enqueue, removeQueued,
   };
 }
+
+export type PlayerApi = ReturnType<typeof usePlayer>;

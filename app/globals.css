@@ -7,6 +7,9 @@
   --color-accent: var(--accent);
 }
 
+/* Assez de hauteur pour garder la vidéo et les commandes à l'écran en même temps. */
+@custom-variant tall (@media (min-height: 600px));
+
 /* Enregistrées pour que les couleurs se fondent d'un morceau à l'autre. */
 @property --night { syntax: "<color>"; inherits: true; initial-value: #12171b; }
 @property --sand { syntax: "<color>"; inherits: true; initial-value: #e3d6c1; }
