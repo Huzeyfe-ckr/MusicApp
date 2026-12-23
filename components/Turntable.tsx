@@ -90,7 +90,8 @@ export function Turntable({ id, playing, progress, onDrop, onLift }: Props) {
   );
 }
 
-function Cover({ id }: { id: string }) {
+/** Pochette d'un morceau : la grande image de YouTube, ou la petite s'il n'y en a pas. */
+export function Cover({ id }: { id: string }) {
   const [src, setSrc] = useState(cover(id));
   return (
     // eslint-disable-next-line @next/next/no-img-element

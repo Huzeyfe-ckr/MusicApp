@@ -1,3 +1,4 @@
+import type { Light } from "@/lib/useLight";
 import { thumbnail, type Track } from "@/lib/youtube";
 
 export const PATHS = {
@@ -11,6 +12,9 @@ export const PATHS = {
   deck: "M3 5h18v14H3zM5 7v10h14V7zM10 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM15.5 8.5h1.5v5.5l-1.5 1.5z",
   fullscreen: "M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z",
   check: "M9.5 17.6 4 12.1l1.4-1.4 4.1 4.1L18.6 5.7 20 7.1z",
+  back: "M15.4 7.4 14 6l-6 6 6 6 1.4-1.4-4.6-4.6z",
+  forward: "M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z",
+  share: "M12 3l5 5-1.4 1.4L13 6.8V15h-2V6.8L8.4 9.4 7 8zM5 12h2v7h10v-7h2v9H5z",
 } as const;
 
 export function Icon({ path, className = "size-6" }: { path: string; className?: string }) {
@@ -50,6 +54,20 @@ export function TrackRow({ track, active, playing, onPlay, children }: {
         {active && playing && <span className="size-2 shrink-0 rounded-full bg-accent" />}
       </button>
       {children}
+    </div>
+  );
+}
+
+/** Lumière de la pièce, posée sur le décor. À placer sous le lecteur YouTube, jamais dessus. */
+export function RoomLight({ light }: { light: Light | null }) {
+  if (!light) return null;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      <div className="absolute inset-0 mix-blend-multiply" style={{ background: light.tint }} />
+      <div
+        className="absolute inset-0 mix-blend-soft-light"
+        style={{ opacity: light.lamp * 2, background: "radial-gradient(circle at 32% 38%, #ffe3bd, #ffc99030 45%, #000000a0 95%)" }}
+      />
     </div>
   );
 }

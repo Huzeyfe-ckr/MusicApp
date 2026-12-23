@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type View = "full" | "deck";
+export type View = "full" | "deck" | "shelf" | "journal" | "card";
 
 const KEY = "platine:view";
 
-/** Affichage choisi : l'app complète, ou la platine seule en gros plan. */
+/** Affichage choisi. Seules la vue complète et la vue platine sont gardées d'une visite à l'autre. */
 export function useView() {
   const [view, setView] = useState<View>("full");
   const [loaded, setLoaded] = useState(false);
@@ -17,11 +17,11 @@ export function useView() {
   }, []);
 
   useEffect(() => {
-    if (loaded) localStorage.setItem(KEY, view);
+    if (loaded) localStorage.setItem(KEY, view === "deck" ? "deck" : "full");
   }, [loaded, view]);
 
   const toggleView = useCallback(() => setView((v) => (v === "deck" ? "full" : "deck")), []);
-  return { view, toggleView };
+  return { view, setView, toggleView };
 }
 
 /** Vrai après quelques secondes sans mouvement, pour effacer les réglages de la vue platine. */

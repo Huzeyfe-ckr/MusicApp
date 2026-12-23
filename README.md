@@ -10,6 +10,17 @@ Une platine vinyle pour écouter ses playlists YouTube et YouTube Music dans le 
 
 <img src="docs/mobile.jpg" alt="L'app sur mobile" width="280">
 
+![Étagère : les playlists comme des pochettes de disques](docs/etagere.jpg)
+
+## Ce qu'on peut faire
+
+- Choisir une playlist dans l'étagère à vinyles.
+- Passer en vue platine, en champagne, noir et laiton ou noyer.
+- Entendre le bras se poser, avec une lumière qui suit l'heure de la journée.
+- Lire son carnet d'écoute du mois, gardé dans le navigateur.
+- Partager une carte du morceau en cours.
+- Installer l'app sur son ordinateur ou son téléphone.
+
 ## Utilisation
 
 Colle le lien d'une playlist YouTube Music publique ou non répertoriée, puis lance la lecture.

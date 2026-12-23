@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useJournal } from "@/lib/journal";
+import type { Playlist } from "@/lib/library";
 import { clock, paletteFor, waveFor } from "@/lib/look";
 import { usePlayer, type PlayerApi } from "@/lib/usePlayer";
-import { useIdle, useView } from "@/lib/useView";
+import { useLight } from "@/lib/useLight";
+import { useSettings } from "@/lib/useSettings";
+import { useSounds } from "@/lib/useSounds";
+import { useIdle, useView, type View } from "@/lib/useView";
 import { Deck } from "./Deck";
+import { Journal } from "./Journal";
+import { SettingsPanel } from "./SettingsPanel";
+import { ShareCard } from "./ShareCard";
+import { Shelf } from "./Shelf";
 import { Sidebar } from "./Sidebar";
 import { Turntable } from "./Turntable";
 import { Icon, PATHS, RowAction, TrackRow } from "./ui";
@@ -20,27 +29,57 @@ const FULL = {
   video: "tall:sticky top-0 z-20 order-1 -mx-5 max-h-[34dvh] shadow-xl lg:static lg:order-none lg:mx-0 lg:max-h-none lg:w-full",
 };
 
+// Étagère, carnet et carte : la page prend toute la place, la vidéo reste en haut sur mobile et dans le coin sur ordinateur.
+const PAGE = {
+  frame: "relative flex flex-1 flex-col px-5 lg:min-h-0 lg:px-[4vw] lg:pt-8",
+  video: "max-lg:tall:sticky max-lg:top-0 z-20 order-1 -mx-5 max-h-[34dvh] shadow-xl lg:absolute lg:right-[4vw] lg:bottom-6 lg:mx-0 lg:max-h-none lg:w-[min(24vw,340px)]",
+};
+const DECK_VIDEO = "fixed right-4 bottom-4 z-20 w-[200px]";
+
 export function Player() {
   const p = usePlayer();
-  const { view, toggleView } = useView();
+  const { view, setView, toggleView } = useView();
+  const { settings, change } = useSettings();
+  const [shelfTrack, setShelfTrack] = useState<string>();
   const deck = view === "deck";
+  const full = view === "full";
+  const page = !deck && !full;
+  const light = useLight(settings.light);
+  const sounds = useSounds({ enabled: settings.sounds, playing: p.playing, trackId: p.current?.id, volume: p.volume });
+  useJournal(p.current, p.playing, p.time.current);
   const idle = useIdle(deck);
   const progress = p.time.duration ? p.time.current / p.time.duration : 0;
-  const palette = paletteFor(p.current?.id);
+  const palette = paletteFor(view === "shelf" ? shelfTrack : p.current?.id);
   const { toggle, step } = p;
   const canStep = p.queue.length > 0 || Boolean(p.active?.tracks.length);
 
+  useEffect(() => { scrollTo(0, 0); }, [view]);
+
+  const drop = (ratio: number) => {
+    if (p.playing) void sounds.needle();
+    p.dropNeedle(ratio);
+  };
+
+  const pickPlaylist = (list: Playlist) => {
+    setView("full");
+    if (list.id === p.active?.id && p.playing && !p.aside) return;
+    p.openPlaylist(list.id);
+    // La platine s'affiche d'abord avec l'ancien disque, pour qu'on voie le nouveau se poser.
+    setTimeout(() => p.play(0), 80);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && page) return setView("full");
       if ((e.target as HTMLElement).closest("input, button, a, summary") || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === "Space") { e.preventDefault(); toggle(); }
-      if (e.code === "ArrowRight") step(1);
-      if (e.code === "ArrowLeft") step(-1);
+      if (e.code === "ArrowRight" && view !== "shelf") step(1);
+      if (e.code === "ArrowLeft" && view !== "shelf") step(-1);
       if (e.key === "v") toggleView();
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [toggle, step, toggleView]);
+  }, [toggle, step, toggleView, view, page, setView]);
 
   return (
     <main
@@ -50,39 +89,60 @@ export function Player() {
       <div className={`absolute inset-0 overflow-hidden ${deck ? "hidden" : ""}`}>
         <Waves cx={90} cy={790} className="text-(--glow) opacity-55" />
       </div>
-      <div className={`split absolute inset-0 hidden bg-sand ${deck ? "" : "lg:block"}`}>
+      <div className={`split absolute inset-0 hidden bg-sand ${full ? "lg:block" : ""}`}>
         <Waves cx={1400} cy={20} className="text-accent opacity-20" />
       </div>
+      {!deck && light && <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50 mix-blend-multiply" style={{ background: light.tint }} />}
 
-      {deck && <Deck p={p} progress={progress} idle={idle} onExit={toggleView} />}
+      {deck && <Deck p={p} progress={progress} idle={idle} edition={settings.edition} light={light} onDrop={drop} onExit={toggleView} />}
 
-      {/* Les deux vues partagent les mêmes éléments : déplacer le lecteur YouTube dans la page couperait la musique. */}
-      <div className={deck ? "contents" : FULL.frame}>
-        <section className={deck ? "hidden" : "order-3 flex min-h-0 flex-col lg:order-none lg:h-full"}>
-          <p className="hidden text-lg font-bold lg:block">Platine</p>
-          <div className="lg:mt-[5vh]">
+      {/* Toutes les vues partagent les mêmes éléments : déplacer le lecteur YouTube dans la page couperait la musique. */}
+      <div className={deck ? "contents" : page ? PAGE.frame : FULL.frame}>
+        {page && (
+          <div className="order-2 flex flex-1 flex-col pt-5 lg:order-none lg:min-h-0 lg:pt-0">
+            <Nav view={view} onChange={setView} />
+            {view === "shelf" && (
+              <Shelf playlists={p.playlists} activeId={p.active?.id} onFront={setShelfTrack} onPick={pickPlaylist} onImport={() => setView("full")} />
+            )}
+            {view === "journal" && <Journal currentId={p.current?.id} playing={p.playing} onPlay={p.playAside} />}
+            {view === "card" && p.current && <ShareCard track={p.current} edition={settings.edition} />}
+          </div>
+        )}
+        <section className={!full ? "hidden" : "order-3 flex min-h-0 flex-col lg:order-none lg:h-full"}>
+          <Nav view={view} onChange={setView} />
+          <div className="mt-6 lg:mt-[4vh]">
             <h1 className="line-clamp-3 text-3xl leading-[1.02] sm:text-4xl font-extrabold tracking-tight text-balance break-words xl:text-5xl">
               {p.current ? (p.current.title ?? "Titre inconnu") : "Pose ta première playlist"}
             </h1>
             <p className="mt-3 text-lg text-white/70">
               {p.current ? p.current.artist : "Colle un lien YouTube Music et le disque se met à tourner."}
             </p>
+            {p.current && (
+              <button
+                type="button" onClick={() => setView("card")}
+                className="mt-3 -ml-1 flex h-9 cursor-pointer items-center gap-1.5 rounded-full pr-3 font-semibold text-white/80 transition-colors hover:text-white"
+              >
+                <Icon path={PATHS.share} className="size-5" /> Partager
+              </button>
+            )}
           </div>
           <Lists p={p} />
         </section>
 
-        <div className={deck ? "hidden" : FULL.record}>
-          {!deck && <Turntable id={p.current?.id} playing={p.playing} progress={progress} onDrop={p.dropNeedle} onLift={p.pause} />}
+        <div className={full ? FULL.record : "hidden"}>
+          {full && <Turntable id={p.current?.id} playing={p.playing} progress={progress} onDrop={drop} onLift={p.pause} />}
         </div>
 
         {/* Sur mobile, la vidéo reste en haut et le panneau passe sous la liste : la section ne compte plus dans la mise en page. */}
-        <section className={deck ? "contents" : FULL.side}>
+        <section className={full ? FULL.side : "contents"}>
           {/* Règles YouTube : lecteur toujours visible, au moins 200 × 200 px, rien par-dessus. */}
           <div
             ref={p.mountRef}
-            className={`aspect-video min-h-[200px] shrink-0 overflow-hidden bg-black [&>iframe]:size-full ${deck ? "fixed right-4 bottom-4 z-20 w-[200px]" : FULL.video}`}
+            className={`after-splash aspect-video min-h-[200px] shrink-0 overflow-hidden bg-black [&>iframe]:size-full ${deck ? DECK_VIDEO : page ? PAGE.video : FULL.video}`}
           />
-          <div className={deck ? "hidden" : "contents"}><Sidebar p={p} /></div>
+          <div className={full ? "contents" : "hidden"}>
+            <Sidebar p={p} settings={<SettingsPanel settings={settings} onChange={change} onOpenDeck={toggleView} />} />
+          </div>
         </section>
       </div>
 
@@ -116,6 +176,23 @@ export function Player() {
         </button>
       </footer>
     </main>
+  );
+}
+
+const PLACES: [View, string][] = [["full", "Platine"], ["shelf", "Étagère"], ["journal", "Carnet"]];
+
+function Nav({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+  return (
+    <nav className="flex gap-5 text-lg" aria-label="Pages">
+      {PLACES.map(([id, label]) => (
+        <button
+          key={id} type="button" onClick={() => onChange(id)} aria-current={view === id ? "page" : undefined}
+          className={`cursor-pointer font-bold transition-colors ${view === id ? "" : "text-white/65 hover:text-white"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 }
 

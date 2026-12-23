@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { searchMusic } from "@/lib/playlistApi";
 import type { PlayerApi } from "@/lib/usePlayer";
 import type { Track } from "@/lib/youtube";
@@ -10,12 +10,12 @@ const field = "h-11 min-w-0 flex-1 rounded-full bg-white px-5 text-base placehol
 const action =
   "h-11 shrink-0 cursor-pointer rounded-full bg-neutral-900 px-5 font-bold text-white transition active:scale-95 disabled:cursor-default disabled:opacity-50";
 
-export function Sidebar({ p }: { p: PlayerApi }) {
-  const [tab, setTab] = useState<"playlists" | "search">("playlists");
+export function Sidebar({ p, settings }: { p: PlayerApi; settings: ReactNode }) {
+  const [tab, setTab] = useState<"playlists" | "search" | "settings">("playlists");
   return (
     <div className="order-4 -mx-5 flex min-h-0 flex-1 flex-col bg-sand px-5 py-7 lg:order-none lg:mx-0 lg:mt-5 lg:bg-transparent lg:p-0">
-      <div className="flex gap-6 text-lg font-bold">
-        {([["playlists", "Playlists"], ["search", "Recherche"]] as const).map(([id, label]) => (
+      <div className="flex gap-4 font-bold sm:gap-5 sm:text-lg lg:gap-3 lg:text-base xl:gap-5 xl:text-lg">
+        {([["playlists", "Playlists"], ["search", "Recherche"], ["settings", "Réglages"]] as const).map(([id, label]) => (
           <button
             key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
             className={`cursor-pointer border-b-2 pb-1 transition-colors ${tab === id ? "border-neutral-900" : "border-transparent text-neutral-900/65 hover:text-neutral-900"}`}
@@ -28,6 +28,7 @@ export function Sidebar({ p }: { p: PlayerApi }) {
       <div className="tracks -mx-1 mt-3 min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-2">
         <div hidden={tab !== "playlists"}><Playlists p={p} /></div>
         <div hidden={tab !== "search"}><Search p={p} /></div>
+        <div hidden={tab !== "settings"}>{settings}</div>
       </div>
     </div>
   );

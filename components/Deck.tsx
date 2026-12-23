@@ -1,18 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { DISC, editionOf, SCENE, TITLE_RADIUS } from "@/lib/editions";
 import { trackName } from "@/lib/look";
+import type { Light } from "@/lib/useLight";
 import type { PlayerApi } from "@/lib/usePlayer";
 import { useSpin } from "@/lib/useSpin";
-import armImage from "./deck/arm.webp";
-import deckImage from "./deck/deck.webp";
 import dustImage from "./deck/dust.webp";
-import { Icon, PATHS } from "./ui";
+import { Icon, PATHS, RoomLight } from "./ui";
 
-// Repères dans l'image de la platine (2000 × 1620).
-const SCENE = { width: 2000, height: 1620 };
-const DISC = { x: 613, y: 772, r: 727 };
 const PIVOT = { x: 1466, y: 345 };
+const TITLE_PATH = `M-${TITLE_RADIUS} 0A${TITLE_RADIUS} ${TITLE_RADIUS} 0 0 1 ${TITLE_RADIUS} 0A${TITLE_RADIUS} ${TITLE_RADIUS} 0 0 1 -${TITLE_RADIUS} 0`;
 // Angles du bras par rapport à sa position dans l'image.
 const REST = -21;
 const START = -7;
@@ -24,7 +22,11 @@ const box = (x: number, y: number, w: number, h: number) => ({
 });
 
 /** La platine seule, en gros plan. Tout se fait sur l'objet : le disque met en pause, le bras choisit le passage. */
-export function Deck({ p, progress, idle, onExit }: { p: PlayerApi; progress: number; idle: boolean; onExit: () => void }) {
+export function Deck({ p, progress, idle, edition, light, onDrop, onExit }: {
+  p: PlayerApi; progress: number; idle: boolean; edition: string; light: Light | null;
+  onDrop: (progress: number) => void; onExit: () => void;
+}) {
+  const look = editionOf(edition);
   const spinRef = useRef<HTMLDivElement>(null);
   const press = useRef<number | null>(null);
   const swiped = useRef(false);
@@ -37,10 +39,10 @@ export function Deck({ p, progress, idle, onExit }: { p: PlayerApi; progress: nu
   const fade = `transition-opacity duration-700 focus-within:opacity-100 ${idle ? "opacity-0" : ""}`;
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#a58a75] select-none">
+    <div className="absolute inset-0 overflow-hidden select-none" style={{ background: look.base }}>
       <div className="scene">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={deckImage.src} alt="" draggable={false} className="absolute size-full max-w-none" />
+        <img src={look.deck} alt="" draggable={false} className="absolute size-full max-w-none" />
 
         <div
           ref={spinRef} data-disc aria-hidden className="absolute will-change-transform"
@@ -49,7 +51,7 @@ export function Deck({ p, progress, idle, onExit }: { p: PlayerApi; progress: nu
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={dustImage.src} alt="" draggable={false} className="absolute size-full" />
           <svg viewBox="-727 -727 1454 1454" className="absolute size-full">
-            <path id="title-path" d="M-291 0A291 291 0 0 1 291 0A291 291 0 0 1 -291 0" fill="none" />
+            <path id="title-path" d={TITLE_PATH} fill="none" />
             {p.current?.title && (
               <text key={p.current.id} className="disc-title" fontSize="35" letterSpacing="5" wordSpacing="16" fill="#ecd9c3">
                 <textPath href="#title-path" startOffset="32%">{trackName(p.current.title)} ♡</textPath>
@@ -81,11 +83,13 @@ export function Deck({ p, progress, idle, onExit }: { p: PlayerApi; progress: nu
         />
 
         <Arm
+          image={look.arm}
           angle={p.playing ? START + (END - START) * Math.min(progress, 1) : REST}
           enabled={Boolean(p.current)}
-          onRelease={(angle) => (angle < START - 3 ? p.pause() : p.dropNeedle((angle - START) / (END - START)))}
+          onRelease={(angle) => (angle < START - 3 ? p.pause() : onDrop((angle - START) / (END - START)))}
         />
       </div>
+      <RoomLight light={light} />
 
       <div className={`absolute inset-x-0 top-0 flex justify-between px-4 pt-3 ${fade}`}>
         <button type="button" onClick={onExit} className="cursor-pointer rounded-full bg-black/55 px-4 py-2 font-semibold transition-colors hover:bg-black/75">
@@ -113,7 +117,7 @@ export function Deck({ p, progress, idle, onExit }: { p: PlayerApi; progress: nu
   );
 }
 
-function Arm({ angle, enabled, onRelease }: { angle: number; enabled: boolean; onRelease: (angle: number) => void }) {
+function Arm({ image, angle, enabled, onRelease }: { image: string; angle: number; enabled: boolean; onRelease: (angle: number) => void }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const grab = useRef(0);
   const [drag, setDrag] = useState<number | null>(null);
@@ -136,7 +140,7 @@ function Arm({ angle, enabled, onRelease }: { angle: number; enabled: boolean; o
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={armImage.src} alt="" draggable={false} className="absolute size-full max-w-none" />
+        <img src={image} alt="" draggable={false} className="absolute size-full max-w-none" />
         <div
           className={`absolute touch-none ${enabled ? `pointer-events-auto ${drag === null ? "cursor-grab" : "cursor-grabbing"}` : ""}`}
           style={{ ...box(PIVOT.x, PIVOT.y - 75, 1130, 150), transform: "rotate(120.5deg)", transformOrigin: "0 50%" }}

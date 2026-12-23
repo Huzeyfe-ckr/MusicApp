@@ -5,6 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Platine",
   description: "Tes playlists YouTube Music sur une platine vinyle.",
+  appleWebApp: { capable: true, title: "Platine", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#000000" };
