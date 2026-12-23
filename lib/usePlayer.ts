@@ -264,6 +264,15 @@ export function usePlayer() {
     setTime({ current: ratio * duration, duration });
   }, []);
 
+  const pause = useCallback(() => playerRef.current?.pauseVideo(), []);
+
+  /** Pose le bras : lance la lecture à cet endroit du morceau. */
+  const dropNeedle = useCallback((ratio: number) => {
+    const ratioInTrack = Math.min(Math.max(ratio, 0), 0.99);
+    seek(ratioInTrack);
+    playerRef.current?.playVideo();
+  }, [seek]);
+
   const setVolume = useCallback((v: number) => {
     setVolumeState(v);
     playerRef.current?.setVolume(v);
@@ -272,6 +281,6 @@ export function usePlayer() {
   return {
     mountRef, ready, tracks, index, playing, importing, message, volume, time,
     current: tracks[index] as Track | undefined,
-    play, step, toggle, seek, setVolume, importLink, apiKey, setApiKey, needsKey,
+    play, step, toggle, seek, pause, dropNeedle, setVolume, importLink, apiKey, setApiKey, needsKey,
   };
 }

@@ -5,6 +5,7 @@ import { clock, paletteFor, waveFor } from "@/lib/look";
 import { usePlayer } from "@/lib/usePlayer";
 import { thumbnail, type Track } from "@/lib/youtube";
 import { Turntable } from "./Turntable";
+import { Waves } from "./Waves";
 
 const BARS = 90;
 
@@ -28,9 +29,14 @@ export function Player() {
   return (
     <main
       className="stage relative flex min-h-dvh overflow-x-clip flex-col bg-night font-sans text-white lg:h-dvh lg:min-h-[640px] lg:overflow-hidden"
-      style={{ "--night": palette.night, "--sand": palette.sand, "--accent": palette.accent } as React.CSSProperties}
+      style={{ "--night": palette.night, "--sand": palette.sand, "--accent": palette.accent, "--glow": palette.glow } as React.CSSProperties}
     >
-      <div className="split absolute inset-0 hidden bg-sand lg:block" />
+      <div className="absolute inset-0 overflow-hidden">
+        <Waves cx={90} cy={790} className="text-(--glow) opacity-55" />
+      </div>
+      <div className="split absolute inset-0 hidden bg-sand lg:block">
+        <Waves cx={1400} cy={20} className="text-accent opacity-20" />
+      </div>
 
       <div className="relative grid flex-1 grid-cols-[minmax(0,1fr)] gap-10 px-6 pt-8 pb-10 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(38vw,62vh))_minmax(0,1fr)] lg:items-center lg:gap-[3vw] lg:px-[4vw] lg:py-8">
         <section className="order-2 flex min-h-0 flex-col lg:order-none lg:h-full">
@@ -47,7 +53,7 @@ export function Player() {
         </section>
 
         <div className="order-1 mx-auto w-full max-w-[min(80vw,420px)] pt-4 lg:order-none lg:max-w-none">
-          <Turntable id={p.current?.id} playing={p.playing} progress={progress} />
+          <Turntable id={p.current?.id} playing={p.playing} progress={progress} onDrop={p.dropNeedle} onLift={p.pause} />
         </div>
 
         <section className="relative z-10 order-3 -mx-6 bg-sand px-6 py-8 text-neutral-900 lg:order-none lg:mx-0 lg:bg-transparent lg:p-0">

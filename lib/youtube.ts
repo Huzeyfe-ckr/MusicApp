@@ -88,4 +88,5 @@ export async function fetchTrackInfo(id: string): Promise<Track> {
   return { id, title: data.title, artist: data.author_name.replace(/ - Topic$/, "") };
 }
 
+export const cover = (id: string) => `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
 export const thumbnail = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;

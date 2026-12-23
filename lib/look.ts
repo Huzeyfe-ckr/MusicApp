@@ -5,12 +5,12 @@ export function hash(text: string): number {
 }
 
 const PALETTES = [
-  { night: "#12171b", sand: "#e3d6c1", accent: "#e0252f" },
-  { night: "#0e2a2f", sand: "#e9b9a0", accent: "#ff5a3c" },
-  { night: "#1d1630", sand: "#d9cfe8", accent: "#c0397b" },
-  { night: "#15241b", sand: "#dfe0c0", accent: "#d9731a" },
-  { night: "#101d38", sand: "#c9dbe6", accent: "#e8433f" },
-  { night: "#2a1316", sand: "#efcfae", accent: "#d43a2a" },
+  { night: "#12171b", sand: "#e3d6c1", accent: "#e0252f", glow: "#2b4a55" },
+  { night: "#0e2a2f", sand: "#e9b9a0", accent: "#ff5a3c", glow: "#2f9a94" },
+  { night: "#1d1630", sand: "#d9cfe8", accent: "#c0397b", glow: "#7a4fc0" },
+  { night: "#15241b", sand: "#dfe0c0", accent: "#d9731a", glow: "#3f8a5a" },
+  { night: "#101d38", sand: "#c9dbe6", accent: "#e8433f", glow: "#3a68c8" },
+  { night: "#2a1316", sand: "#efcfae", accent: "#d43a2a", glow: "#c2503a" },
 ];
 
 export const paletteFor = (id?: string) => (id ? PALETTES[hash(id) % PALETTES.length] : PALETTES[0]);

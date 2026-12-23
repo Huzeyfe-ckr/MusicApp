@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+@theme inline {
   --font-sans: "Urbanist Variable", system-ui, sans-serif;
   --color-night: var(--night);
   --color-sand: var(--sand);
@@ -14,15 +14,22 @@
 
 body { background: #12171b; }
 
-.stage { transition: --night 900ms ease, --sand 900ms ease, --accent 900ms ease; }
+@property --glow { syntax: "<color>"; inherits: true; initial-value: #2b4a55; }
+
+.stage { transition: --glow 900ms ease, --night 900ms ease, --sand 900ms ease, --accent 900ms ease; }
 
 button, input { outline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); }
 
 .grooves {
   background:
-    conic-gradient(from 20deg, transparent 0 8%, #ffffff2e 13%, transparent 19% 50%, #ffffff24 62%, transparent 69%),
+    radial-gradient(circle, transparent 47%, #000 47.2% 47.8%, transparent 48% 58.4%, #000 58.6% 59.2%, transparent 59.4%),
     repeating-radial-gradient(circle, #0b0b0c 0 2px, #1b1b1d 2px 3px);
+}
+
+.sheen {
+  background: conic-gradient(from 20deg, transparent 0 8%, #ffffff2e 13%, transparent 19% 50%, #ffffff24 62%, transparent 69%);
+  mask: radial-gradient(circle, transparent 27.6%, #000 28%);
 }
 
 .tracks { scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
