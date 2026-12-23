@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Urbanist Variable", system-ui, sans-serif;
+  --color-night: var(--night);
+  --color-sand: var(--sand);
+  --color-accent: var(--accent);
+}
+
+/* Enregistrées pour que les couleurs se fondent d'un morceau à l'autre. */
+@property --night { syntax: "<color>"; inherits: true; initial-value: #12171b; }
+@property --sand { syntax: "<color>"; inherits: true; initial-value: #e3d6c1; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #e0252f; }
+
+body { background: #12171b; }
+
+.stage { transition: --night 900ms ease, --sand 900ms ease, --accent 900ms ease; }
+
+button, input { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+
+.grooves {
+  background:
+    conic-gradient(from 20deg, transparent 0 8%, #ffffff2e 13%, transparent 19% 50%, #ffffff24 62%, transparent 69%),
+    repeating-radial-gradient(circle, #0b0b0c 0 2px, #1b1b1d 2px 3px);
+}
+
+.tracks { scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+
+@media (min-width: 1024px) {
+  .split { clip-path: polygon(58% 0, 100% 0, 100% 100%, 44% 100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage, .stage * { transition-duration: 1ms !important; }
+}
