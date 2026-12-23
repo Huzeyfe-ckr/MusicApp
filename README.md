@@ -6,20 +6,21 @@ Une platine vinyle pour écouter ses playlists YouTube et YouTube Music dans le 
 
 ![Vue complète : la playlist, le vinyle et la vidéo](docs/vue-complete.jpg)
 
-![Vue platine : gros plan sur un vinyle vintage](docs/vue-platine.jpg)
+| Étagère à vinyles | Carnet d'écoute |
+| --- | --- |
+| ![Les playlists comme des pochettes de disques](docs/etagere.jpg) | ![Le bilan du mois : temps d'écoute, morceaux et artistes](docs/carnet.jpg) |
 
-<img src="docs/mobile.jpg" alt="L'app sur mobile" width="280">
+La vue platine existe en trois éditions : champagne, noir et laiton, noyer.
 
-![Étagère : les playlists comme des pochettes de disques](docs/etagere.jpg)
+| Champagne | Noir et laiton | Noyer |
+| --- | --- | --- |
+| ![Platine champagne](docs/vue-platine.jpg) | ![Platine noire et laiton](docs/platine-noir.jpg) | ![Platine en noyer](docs/platine-noyer.jpg) |
 
-## Ce qu'on peut faire
+| Sur mobile | Carte à partager |
+| --- | --- |
+| <img src="docs/mobile.jpg" alt="L'app sur mobile" width="260"> | <img src="docs/carte.jpg" alt="Une carte du morceau en cours" width="340"> |
 
-- Choisir une playlist dans l'étagère à vinyles.
-- Passer en vue platine, en champagne, noir et laiton ou noyer.
-- Entendre le bras se poser, avec une lumière qui suit l'heure de la journée.
-- Lire son carnet d'écoute du mois, gardé dans le navigateur.
-- Partager une carte du morceau en cours.
-- Installer l'app sur son ordinateur ou son téléphone.
+Il y a aussi les sons du bras et du disque, une lumière qui suit l'heure de la journée, et l'installation sur ordinateur ou téléphone. Tout se règle dans l'onglet Réglages.
 
 ## Utilisation
 

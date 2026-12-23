@@ -198,12 +198,18 @@ function Nav({ view, onChange }: { view: View; onChange: (view: View) => void })
 
 function Lists({ p }: { p: PlayerApi }) {
   const activeRef = useRef<HTMLLIElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest" });
+    // Seule la liste défile : scrollIntoView ferait aussi bouger toute la page sur mobile.
+    const row = activeRef.current?.getBoundingClientRect();
+    const box = boxRef.current?.getBoundingClientRect();
+    if (!row || !box) return;
+    if (row.top < box.top) boxRef.current!.scrollTop -= box.top - row.top;
+    else if (row.bottom > box.bottom) boxRef.current!.scrollTop += row.bottom - box.bottom;
   }, [p.index, p.active?.id]);
 
   return (
-    <div className="tracks mt-6 max-h-[60dvh] min-h-0 overflow-y-auto lg:max-h-none lg:flex-1">
+    <div ref={boxRef} className="tracks mt-6 max-h-[60dvh] min-h-0 overflow-y-auto lg:max-h-none lg:flex-1">
       {p.queue.length > 0 && (
         <>
           <h2 className="px-2 font-bold">À suivre</h2>
