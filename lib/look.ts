@@ -33,3 +33,12 @@ export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** Titre court pour le disque : sans l'artiste ni « (Official Video) », coupé s'il est trop long. */
+export function trackName(title: string): string {
+  const name = title
+    .replace(/\s*[([][^)\]]*(official|officiel|video|vidéo|audio|lyric|paroles|clip|visuali[sz]er|remaster|4k|hd)[^)\]]*[)\]]/gi, "")
+    .replace(/^.+?\s[-–—]\s+(?=\S)/, "")
+    .trim() || title;
+  return name.length > 44 ? `${name.slice(0, 43).trimEnd()}…` : name;
+}

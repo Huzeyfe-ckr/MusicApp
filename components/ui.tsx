@@ -8,6 +8,8 @@ export const PATHS = {
   queue: "M4 6h12v2H4zM4 11h12v2H4zM4 16h7v2H4zM17 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z",
   add: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
   remove: "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z",
+  deck: "M3 5h18v14H3zM5 7v10h14V7zM10 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM15.5 8.5h1.5v5.5l-1.5 1.5z",
+  fullscreen: "M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z",
   check: "M9.5 17.6 4 12.1l1.4-1.4 4.1 4.1L18.6 5.7 20 7.1z",
 } as const;
 

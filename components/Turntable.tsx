@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSpin } from "@/lib/useSpin";
 import { cover, thumbnail } from "@/lib/youtube";
 
-const FULL_SPEED = 200; // 33⅓ tours par minute, en degrés par seconde
 const PIVOT = { x: 372, y: 28 };
 const NEEDLE = 105.2; // direction de la pointe vue du pivot, bras à 0°
 const ARM_REST = -19;
@@ -25,31 +25,10 @@ export function Turntable({ id, playing, progress, onDrop, onLift }: Props) {
   const platterRef = useRef<HTMLDivElement>(null);
   const discRef = useRef<HTMLDivElement>(null);
   const recordRef = useRef<HTMLDivElement>(null);
-  const motion = useRef({ angle: 0, speed: 0 });
   const [shown, setShown] = useState(id);
   const swapping = shown !== id;
 
-  // Le plateau prend et perd sa vitesse progressivement.
-  useEffect(() => {
-    if (reducedMotion()) return;
-    const target = playing ? FULL_SPEED : 0;
-    let frame = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.1);
-      last = now;
-      const m = motion.current;
-      m.speed += (target - m.speed) * (1 - Math.exp(-dt * (playing ? 2.6 : 1.9)));
-      m.angle = (m.angle + m.speed * dt) % 360;
-      for (const el of [platterRef.current, discRef.current]) {
-        if (el) el.style.transform = `rotate(${m.angle}deg)`;
-      }
-      if (playing || m.speed > 0.5) frame = requestAnimationFrame(tick);
-      else m.speed = 0;
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  useSpin(playing, platterRef, discRef);
 
   // Changement de morceau : l'ancien disque est soulevé, puis le nouveau est posé.
   useEffect(() => {
@@ -154,7 +133,7 @@ function Tonearm({ angle, enabled, onRelease }: { angle: number; enabled: boolea
           <feDropShadow dx={drag === null ? 7 : 14} dy={drag === null ? 12 : 22} stdDeviation={drag === null ? 6 : 10} floodOpacity=".5" />
         </filter>
       </defs>
-      <circle cx={PIVOT.x} cy={PIVOT.y} r="27" fill="#0d0f10" opacity=".35" />
+      <circle cx={PIVOT.x} cy={PIVOT.y} r="27" fill="#0d0f1059" stroke="#ffffff38" />
       <g
         data-arm
         filter="url(#lift)"

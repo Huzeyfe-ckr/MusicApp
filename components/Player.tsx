@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clock, paletteFor, waveFor } from "@/lib/look";
 import { usePlayer, type PlayerApi } from "@/lib/usePlayer";
+import { useIdle, useView } from "@/lib/useView";
+import { Deck } from "./Deck";
 import { Sidebar } from "./Sidebar";
 import { Turntable } from "./Turntable";
 import { Icon, PATHS, RowAction, TrackRow } from "./ui";
@@ -10,8 +12,19 @@ import { Waves } from "./Waves";
 
 const BARS = 90;
 
+const FULL = {
+  frame:
+    "relative flex flex-1 flex-col gap-6 px-5 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(38vw,62vh))_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:items-center lg:gap-[3vw] lg:px-[4vw] lg:pt-8 lg:pb-4",
+  record: "order-2 mx-auto w-full max-w-[min(76vw,340px)] pt-2 lg:order-none lg:max-w-none lg:pt-0",
+  side: "contents text-neutral-900 lg:relative lg:z-10 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:pt-[3vh]",
+  video: "tall:sticky top-0 z-20 order-1 -mx-5 max-h-[34dvh] shadow-xl lg:static lg:order-none lg:mx-0 lg:max-h-none lg:w-full",
+};
+
 export function Player() {
   const p = usePlayer();
+  const { view, toggleView } = useView();
+  const deck = view === "deck";
+  const idle = useIdle(deck);
   const progress = p.time.duration ? p.time.current / p.time.duration : 0;
   const palette = paletteFor(p.current?.id);
   const { toggle, step } = p;
@@ -23,25 +36,29 @@ export function Player() {
       if (e.code === "Space") { e.preventDefault(); toggle(); }
       if (e.code === "ArrowRight") step(1);
       if (e.code === "ArrowLeft") step(-1);
+      if (e.key === "v") toggleView();
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [toggle, step]);
+  }, [toggle, step, toggleView]);
 
   return (
     <main
       className="stage relative flex min-h-dvh flex-col overflow-x-clip bg-night font-sans text-white lg:h-dvh lg:min-h-[640px] lg:overflow-hidden"
       style={{ "--night": palette.night, "--sand": palette.sand, "--accent": palette.accent, "--glow": palette.glow } as React.CSSProperties}
     >
-      <div className="absolute inset-0 overflow-hidden">
+      <div className={`absolute inset-0 overflow-hidden ${deck ? "hidden" : ""}`}>
         <Waves cx={90} cy={790} className="text-(--glow) opacity-55" />
       </div>
-      <div className="split absolute inset-0 hidden bg-sand lg:block">
+      <div className={`split absolute inset-0 hidden bg-sand ${deck ? "" : "lg:block"}`}>
         <Waves cx={1400} cy={20} className="text-accent opacity-20" />
       </div>
 
-      <div className="relative flex flex-1 flex-col gap-6 px-5 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(38vw,62vh))_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:items-center lg:gap-[3vw] lg:px-[4vw] lg:pt-8 lg:pb-4">
-        <section className="order-3 flex min-h-0 flex-col lg:order-none lg:h-full">
+      {deck && <Deck p={p} progress={progress} idle={idle} onExit={toggleView} />}
+
+      {/* Les deux vues partagent les mêmes éléments : déplacer le lecteur YouTube dans la page couperait la musique. */}
+      <div className={deck ? "contents" : FULL.frame}>
+        <section className={deck ? "hidden" : "order-3 flex min-h-0 flex-col lg:order-none lg:h-full"}>
           <p className="hidden text-lg font-bold lg:block">Platine</p>
           <div className="lg:mt-[5vh]">
             <h1 className="line-clamp-3 text-3xl leading-[1.02] sm:text-4xl font-extrabold tracking-tight text-balance break-words xl:text-5xl">
@@ -54,23 +71,23 @@ export function Player() {
           <Lists p={p} />
         </section>
 
-        <div className="order-2 mx-auto w-full max-w-[min(76vw,340px)] pt-2 lg:order-none lg:max-w-none lg:pt-0">
-          <Turntable id={p.current?.id} playing={p.playing} progress={progress} onDrop={p.dropNeedle} onLift={p.pause} />
+        <div className={deck ? "hidden" : FULL.record}>
+          {!deck && <Turntable id={p.current?.id} playing={p.playing} progress={progress} onDrop={p.dropNeedle} onLift={p.pause} />}
         </div>
 
         {/* Sur mobile, la vidéo reste en haut et le panneau passe sous la liste : la section ne compte plus dans la mise en page. */}
-        <section className="contents text-neutral-900 lg:relative lg:z-10 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:pt-[3vh]">
+        <section className={deck ? "contents" : FULL.side}>
           {/* Règles YouTube : lecteur toujours visible, au moins 200 × 200 px, rien par-dessus. */}
           <div
             ref={p.mountRef}
-            className="tall:sticky top-0 z-20 order-1 -mx-5 aspect-video max-h-[34dvh] min-h-[200px] shrink-0 overflow-hidden bg-black shadow-xl lg:static lg:order-none lg:mx-0 lg:max-h-none lg:w-full [&>iframe]:size-full"
+            className={`aspect-video min-h-[200px] shrink-0 overflow-hidden bg-black [&>iframe]:size-full ${deck ? "fixed right-4 bottom-4 z-20 w-[200px]" : FULL.video}`}
           />
-          <Sidebar p={p} />
+          <div className={deck ? "hidden" : "contents"}><Sidebar p={p} /></div>
         </section>
       </div>
 
-      <footer className="tall:sticky bottom-0 z-20 grid shrink-0 grid-cols-[2.5rem_1fr_2.5rem] items-center gap-x-3 bg-black px-5 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:relative lg:flex lg:h-20 lg:gap-6 lg:px-[4vw] lg:py-0">
-        <div className="order-last col-span-3 flex items-center justify-center gap-3 lg:order-none lg:gap-1">
+      <footer className={`tall:sticky bottom-0 z-20 shrink-0 ${deck ? "hidden" : "grid lg:flex"} grid-cols-[2.5rem_1fr_2.5rem] items-center gap-x-3 bg-black px-5 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] lg:relative lg:h-20 lg:gap-6 lg:px-[4vw] lg:py-0`}>
+        <div className="col-span-3 col-start-1 row-start-2 flex items-center justify-center gap-3 lg:order-none lg:gap-1">
           <StepButton label="Morceau précédent" disabled={!canStep} onClick={() => p.step(-1)} path={PATHS.previous} />
           <button
             type="button"
@@ -91,6 +108,12 @@ export function Player() {
           onChange={(e) => p.setVolume(Number(e.target.value))}
           className="hidden w-28 cursor-pointer accent-accent lg:block"
         />
+        <button
+          type="button" onClick={toggleView} aria-label="Vue platine" title="Vue platine (V)"
+          className="order-last col-start-3 row-start-2 grid size-11 cursor-pointer place-items-center justify-self-end rounded-full text-white/80 transition hover:text-white active:scale-95"
+        >
+          <Icon path={PATHS.deck} />
+        </button>
       </footer>
     </main>
   );
